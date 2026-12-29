@@ -8,6 +8,9 @@ import org.jsoup.nodes.Element;
 import org.jsoup.select.Elements;
 
 import java.io.IOException;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 
 class HTMLHandler {
@@ -35,13 +38,40 @@ class HTMLHandler {
     }
 
     private void extractArticle(Document document) {
+        Pattern articlePattern = Pattern.compile("^Art\\.\\s*(\\d+(?:\\.\\d{3})*)(?:[º°o])?(?:\\s*-\\s*([A-Z]))?", Pattern.CASE_INSENSITIVE);
+
+        StringBuilder articleContent = new StringBuilder();
+        String currentArticle = null;
+
         Elements paragraphs = document.select("p");
         for (Element paragraph : paragraphs) {
             if (!paragraph.hasText()) continue; // remove linhas em branco
 
             String text = paragraph.text().replace("\u00A0", " ").strip();
-            System.out.println(text);
+
+            Matcher matcher = articlePattern.matcher(text);
+
+            if (matcher.find()) {
+                if (currentArticle != null) saveArticle(currentArticle, articleContent.toString());
+
+                currentArticle = matcher.group(1).replace(".", "");
+
+                if (matcher.group(2) != null) currentArticle += "-" + matcher.group(2).toLowerCase(Locale.ROOT);
+
+                articleContent.setLength(0);
+            }
+
+            if (currentArticle != null) articleContent.append(text).append("\n");
         }
 
+        if (currentArticle != null) {
+            saveArticle(currentArticle, articleContent.toString());
+        }
+    }
+
+    private void saveArticle(String article, String content) {
+        System.out.println(article);
+        System.out.println(content.stripTrailing());
+        System.out.println();
     }
 }
