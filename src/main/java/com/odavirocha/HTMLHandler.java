@@ -41,11 +41,13 @@ class HTMLHandler {
     private Document cleanDocument(Document document) {
         document.select("span[style*=line-through]").remove();
         document.select("strike").remove();
+        document.select("p[align*=center]").remove();
 
         for (Element paragraph : document.select("p")) {
             if (paragraph.text().contains("VETADO")) {
                 paragraph.remove();
             }
+
         }
 
         return document;
@@ -62,6 +64,8 @@ class HTMLHandler {
 
             String text = paragraph.text().replace("\u00A0", " ").strip();
             Matcher matcher = articlePattern.matcher(text);
+
+            if (text.startsWith("Brasília,")) break; // remove o rodapé
 
             if (matcher.find()) {
                 if (currentArticle != null) saveArticle(currentArticle, articleContent.toString());
