@@ -41,12 +41,18 @@ class HTMLHandler {
     private Document cleanDocument(Document document) {
         document.select("span[style*=line-through]").remove();
         document.select("strike").remove();
+
+        for (Element paragraph : document.select("p")) {
+            if (paragraph.text().contains("VETADO")) {
+                paragraph.remove();
+            }
+        }
+
         return document;
     }
 
     private void extractArticle(Document document) {
         Pattern articlePattern = Pattern.compile("^Art\\.\\s*(\\d+(?:\\.\\d{3})*)(?:[º°o])?(?:-([A-Z])\\b)?", Pattern.CASE_INSENSITIVE);
-
         StringBuilder articleContent = new StringBuilder();
         String currentArticle = null;
 
@@ -55,17 +61,16 @@ class HTMLHandler {
             if (!paragraph.hasText()) continue; // remove linhas em branco
 
             String text = paragraph.text().replace("\u00A0", " ").strip();
-
             Matcher matcher = articlePattern.matcher(text);
 
             if (matcher.find()) {
-                if (currentArticle != null) {
-                    try {
-                        saveArticle(currentArticle, articleContent.toString());
-                    } catch (IOException ex) {
-                        System.out.printf("Erro ao salvar o artigo nº%s%n", currentArticle);
-                        System.out.println(ex.getMessage());
-                    }
+                if (currentArticle != null) saveArticle(currentArticle, articleContent.toString());
+
+                // Pula artigos vetados
+                if (text.contains("(Vetado)")) {
+                    currentArticle = null;
+                    articleContent.setLength(0);
+                    continue;
                 }
 
                 currentArticle = matcher.group(1).replace(".", "");
@@ -80,19 +85,17 @@ class HTMLHandler {
             if (currentArticle != null) articleContent.append(text).append("\n");
         }
 
-        if (currentArticle != null) {
-            try {
-                saveArticle(currentArticle, articleContent.toString());
-            } catch (IOException ex) {
-                System.out.printf("Erro ao salvar o artigo nº%s%n", currentArticle);
-                System.out.println(ex.getMessage());
-            }
-        }
+        if (currentArticle != null) saveArticle(currentArticle, articleContent.toString());
     }
 
-    private void saveArticle(String articleId, String content) throws IOException{
-        File output = outputPath.resolve("lei-8245-1991-art-"+ articleId +".json").toFile();
-        Article article = new Article(articleId, content);
-        jsonMapper.writerWithDefaultPrettyPrinter().writeValue(output, article);
+    private void saveArticle(String articleId, String content) {
+        try {
+            File output = outputPath.resolve("lei-8245-1991-art-"+ articleId +".json").toFile();
+            Article article = new Article(articleId, content);
+            jsonMapper.writerWithDefaultPrettyPrinter().writeValue(output, article);
+        } catch (IOException ex) {
+            System.out.printf("Erro ao salvar o artigo nº%s%n", articleId);
+            System.out.println(ex.getMessage());
+        }
     }
 }
