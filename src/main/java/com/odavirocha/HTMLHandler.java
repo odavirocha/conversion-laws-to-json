@@ -1,5 +1,6 @@
 package com.odavirocha;
 
+import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.odavirocha.model.Article;
 import org.jsoup.Jsoup;
 
@@ -7,7 +8,10 @@ import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.select.Elements;
 
+import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -15,13 +19,16 @@ import java.util.regex.Pattern;
 
 class HTMLHandler {
 
+    private final Path outputPath = Path.of("articles");
+    private final JsonMapper jsonMapper = new JsonMapper();
+
     public void extract() {
         try {
             Document document = getDocument();
+            Files.createDirectories(outputPath);
             extractArticle(document);
         } catch (IOException ex) {
             System.out.println("Erro ao ler o arquivo.");
-            return;
         }
 
     }
@@ -38,7 +45,7 @@ class HTMLHandler {
     }
 
     private void extractArticle(Document document) {
-        Pattern articlePattern = Pattern.compile("^Art\\.\\s*(\\d+(?:\\.\\d{3})*)(?:[º°o])?(?:\\s*-\\s*([A-Z]))?", Pattern.CASE_INSENSITIVE);
+        Pattern articlePattern = Pattern.compile("^Art\\.\\s*(\\d+(?:\\.\\d{3})*)(?:[º°o])?(?:-([A-Z])\\b)?", Pattern.CASE_INSENSITIVE);
 
         StringBuilder articleContent = new StringBuilder();
         String currentArticle = null;
@@ -52,11 +59,20 @@ class HTMLHandler {
             Matcher matcher = articlePattern.matcher(text);
 
             if (matcher.find()) {
-                if (currentArticle != null) saveArticle(currentArticle, articleContent.toString());
+                if (currentArticle != null) {
+                    try {
+                        saveArticle(currentArticle, articleContent.toString());
+                    } catch (IOException ex) {
+                        System.out.printf("Erro ao salvar o artigo nº%s%n", currentArticle);
+                        System.out.println(ex.getMessage());
+                    }
+                }
 
                 currentArticle = matcher.group(1).replace(".", "");
 
-                if (matcher.group(2) != null) currentArticle += "-" + matcher.group(2).toLowerCase(Locale.ROOT);
+                if (matcher.group(2) != null) {
+                    currentArticle += "-" + matcher.group(2).toLowerCase(Locale.ROOT);
+                }
 
                 articleContent.setLength(0);
             }
@@ -65,13 +81,18 @@ class HTMLHandler {
         }
 
         if (currentArticle != null) {
-            saveArticle(currentArticle, articleContent.toString());
+            try {
+                saveArticle(currentArticle, articleContent.toString());
+            } catch (IOException ex) {
+                System.out.printf("Erro ao salvar o artigo nº%s%n", currentArticle);
+                System.out.println(ex.getMessage());
+            }
         }
     }
 
-    private void saveArticle(String article, String content) {
-        System.out.println(article);
-        System.out.println(content.stripTrailing());
-        System.out.println();
+    private void saveArticle(String articleId, String content) throws IOException{
+        File output = outputPath.resolve("lei-8245-1991-art-"+ articleId +".json").toFile();
+        Article article = new Article(articleId, content);
+        jsonMapper.writerWithDefaultPrettyPrinter().writeValue(output, article);
     }
 }
